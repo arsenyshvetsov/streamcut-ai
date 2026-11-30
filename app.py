@@ -1,5 +1,9 @@
-import sys, subprocess as sp, pathlib, tempfile, zipfile, re, math, traceback
+import sys, subprocess as sp, pathlib, tempfile, zipfile, re, math, traceback, shutil
 sp.check_call([sys.executable,'-m','pip','install','-q','gradio>=5,<7','yt-dlp','faster-whisper'])
+if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+    sp.check_call(['apt-get','-qq','update'])
+    sp.check_call(['apt-get','-qq','install','-y','ffmpeg'])
+print('Компоненты готовы. Запускаем интерфейс...',flush=True)
 import gradio as gr
 import numpy as np
 import yt_dlp
@@ -25,15 +29,16 @@ def run(url,count,duration,consent):
         if not 0<total<=7200: raise ValueError('Видео должно быть до двух часов.')
         duration=min(int(duration),total)
         stage='Загрузка нейросети'; yield None,None,stage
-        if model is None: model=WhisperModel('base',device='cpu',compute_type='int8')
+        if model is None: model=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=2)
         stage='Распознавание речи'; yield None,None,stage
-        raw=sp.check_output(['ffmpeg','-v','error','-i',str(src),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'],stderr=sp.PIPE)
+        raw=sp.check_output(['ffmpeg','-v','error','-i',str(src),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'],stderr=sp.PIPE,timeout=600)
         audio=np.frombuffer(raw,dtype='<f4').copy()
+        if not audio.size: raise ValueError('В видео отсутствует звук.')
         stream,_=model.transcribe(audio,beam_size=1,vad_filter=True)
         segs=[]
         for a in stream:
             segs.append(a)
-            if len(segs)%20==0: yield None,None,f'Распознавание: {min(100,int(a.end/total*100))}%'
+            if len(segs)==1 or len(segs)%10==0: yield None,None,f'Распознавание: {min(100,int(a.end/total*100))}%'
         candidates=[]
         for a in segs:
             start=max(0,min(a.start,total-duration))
@@ -54,7 +59,7 @@ def run(url,count,duration,consent):
             sub.write_text('\n'.join(lines),encoding='utf-8')
             vf='scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1'
             if lines: vf+=f",subtitles={sub.name}:force_style='FontSize=18,MarginV=45,Outline=2'"
-            sp.run(['ffmpeg','-v','error','-y','-ss',str(start),'-i',str(src),'-t',str(duration),'-vf',vf,'-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(out)],cwd=p,check=True,capture_output=True)
+            sp.run(['ffmpeg','-v','error','-y','-ss',str(start),'-i',str(src),'-t',str(duration),'-vf',vf,'-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(out)],cwd=p,check=True,capture_output=True,timeout=600)
             outputs.append(out)
         archive=p/'StreamCut.zip'
         with zipfile.ZipFile(archive,'w') as z:
@@ -67,13 +72,13 @@ def run(url,count,duration,consent):
         if isinstance(e,sp.CalledProcessError): msg=(e.stderr or b'').decode(errors='replace')[-2000:] or msg
         yield None,None,f'Ошибка на этапе {stage}: {msg}'
 with gr.Blocks(title='StreamCut AI') as app:
-    gr.Markdown('# StreamCut AI 3.2\nАвтоматическая нарезка разрешенных видео')
+    gr.Markdown('# StreamCut AI 3.3\nАвтоматическая нарезка разрешенных видео')
     url=gr.Textbox(label='Ссылка на видео')
     count=gr.Slider(1,10,value=3,step=1,label='Количество роликов')
     duration=gr.Slider(15,60,value=30,step=5,label='Длительность, секунд')
     consent=gr.Checkbox(label='У меня есть разрешение на обработку')
     btn=gr.Button('Создать ролики',variant='primary')
-    status=gr.Textbox(label='Ход работы и ошибки',lines=6)
+    status=gr.Textbox(label='Ход работы и ошибки',lines=6,interactive=False)
     video=gr.Video(label='Первый ролик'); archive=gr.File(label='Скачать все ролики')
     btn.click(run,[url,count,duration,consent],[video,archive,status])
-app.queue(default_concurrency_limit=1).launch(share=True,debug=True)
+app.queue(default_concurrency_limit=1).launch(share=True,debug=True,show_error=True)
