@@ -70,10 +70,12 @@ def run(url,count,duration,consent):
         traceback.print_exc()
         msg=str(e)
         if isinstance(e,sp.CalledProcessError): msg=(e.stderr or b'').decode(errors='replace')[-2000:] or msg
+        if 'confirm you' in msg.lower() and 'bot' in msg.lower():
+            msg='YouTube требует вход и блокирует сервер Colab. Используйте прямую ссылку на разрешённый видеофайл или другую доступную платформу. Не передавайте пароли и cookies.'
         yield None,None,f'Ошибка на этапе {stage}: {msg}'
 with gr.Blocks(title='StreamCut AI') as app:
-    gr.Markdown('# StreamCut AI 3.3\nАвтоматическая нарезка разрешенных видео')
-    url=gr.Textbox(label='Ссылка на видео')
+    gr.Markdown('# StreamCut AI 3.4\nАвтоматическая нарезка разрешенных видео. Поддерживаются прямые ссылки на MP4 и доступные видеоплатформы. YouTube может блокировать облачные серверы.')
+    url=gr.Textbox(label='Ссылка на видео или прямой адрес MP4')
     count=gr.Slider(1,10,value=3,step=1,label='Количество роликов')
     duration=gr.Slider(15,60,value=30,step=5,label='Длительность, секунд')
     consent=gr.Checkbox(label='У меня есть разрешение на обработку')
