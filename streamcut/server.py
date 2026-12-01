@@ -50,7 +50,7 @@ class Settings(BaseModel):
     quality: Literal[480, 540, 720, 1080] = 720
     mode: Literal['fast', 'pro'] = 'pro'
     framing: Literal['auto', 'center', 'fit'] = 'auto'
-    style: Literal['karaoke', 'clean', 'card', 'off'] = 'karaoke'
+    style: Literal['focus', 'karaoke', 'clean', 'card', 'off'] = 'focus'
     color: str = Field(default='#b7ff7c', pattern=r'^#[a-fA-F0-9]{6}$')
     caption_size: Literal['small', 'medium', 'large'] = 'medium'
     caption_position: Literal['bottom', 'middle', 'top'] = 'bottom'

@@ -271,7 +271,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if style == 'karaoke':
             styled = ''.join(f'{{\\kf{max(1, round(100 * ((words[j+1][0] if j+1 < len(words) else right) - left)))}}}{word} ' for j, (left, right, word) in enumerate(words)).strip()
             styled = '{\\fad(75,90)}' + styled
-        ass.append(f'Dialogue: 0,{stamp(start, True)},{stamp(end, True)},Clip,,0,0,0,,{styled}')
+        if style == 'focus':
+            for index, (word_start, _, _) in enumerate(words):
+                word_end = min(end, words[index + 1][0]) if index + 1 < len(words) else end
+                if word_end - word_start < .02:
+                    continue
+                line = ' '.join(f'{{\\1c{highlight}}}{word}{{\\r}}' if j == index else word for j, (_, _, word) in enumerate(words))
+                ass.append(f'Dialogue: 0,{stamp(word_start, True)},{stamp(word_end, True)},Clip,,0,0,0,,{line}')
+        else:
+            ass.append(f'Dialogue: 0,{stamp(start, True)},{stamp(end, True)},Clip,,0,0,0,,{styled}')
     if not srt:
         return False
     output.with_suffix('.srt').write_text('\n'.join(srt), encoding='utf-8')
@@ -279,7 +287,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return True
 
 
-def track_faces(source, clip, info, folder):
+def visual_track(source, clip, info):
     if info['width'] / info['height'] < .72 or info['rotation']:
         return None
     try:
@@ -294,26 +302,65 @@ def track_faces(source, clip, info, folder):
     sample_h = max(2, round(sample_w * info['height'] / info['width']))
     raw = command(['ffmpeg', '-hide_banner', '-nostdin', '-loglevel', 'error', '-threads', '2', *LOCAL, '-ss', str(clip['start']), '-i', str(source), '-t', str(clip['end'] - clip['start']), '-map', f"0:{info['video']}", '-an', '-vf', f'fps=2,scale={sample_w}:{sample_h},format=gray', '-filter_threads', '2', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'], 75)
     frame_length = sample_w * sample_h
-    center, hits, multiple, points = .5, 0, 0, []
+    faces_track, motion_track = [], []
+    multiple = 0
+    previous = None
     for i in range(len(raw) // frame_length):
         frame = np.frombuffer(raw, dtype=np.uint8, count=frame_length, offset=i * frame_length).reshape(sample_h, sample_w)
         faces = detector.detectMultiScale(frame, scaleFactor=1.15, minNeighbors=5, minSize=(22, 22))
+        desired = None
         if len(faces):
-            hits += 1
             candidates = sorted(((float(x + w / 2) / sample_w, int(w) * int(h)) for x, y, w, h in faces), key=lambda point: point[1], reverse=True)
             desired = candidates[0][0]
             if len(candidates) > 1 and candidates[1][1] > .45 * candidates[0][1]:
                 first, second = (row[0] for row in candidates[:2])
-                if abs(first - second) > .27:
+                if abs(first - second) > (9 / 16) / (info['width'] / info['height']) * .72:
                     multiple += 1
                 desired = (first + second) / 2
-            center = desired if not points else .62 * center + .38 * desired
+        faces_track.append(desired)
+        gray = cv2.GaussianBlur(frame, (5, 5), 0)
+        motion = None
+        if previous is not None:
+            changed = cv2.absdiff(gray, previous) > 24
+            density = float(changed.mean())
+            if .002 <= density <= .18:
+                columns = changed.sum(axis=0).cumsum()
+                left, right = np.searchsorted(columns, columns[-1] * np.array([.15, .85]))
+                if right - left < sample_w * .32:
+                    motion = (left + right) / (2 * sample_w)
+        motion_track.append(motion)
+        previous = gray
+    hits = sum(point is not None for point in faces_track)
+    minimum = max(2, len(faces_track) // 4)
+    if hits >= minimum and multiple > hits / 3:
+        return 'fit', None
+    if hits >= minimum:
+        return 'Лицо в кадре', smooth_track(faces_track)
+    if sum(point is not None for point in motion_track) >= minimum:
+        return 'Движение в кадре', smooth_track(motion_track)
+    return 'fit', None
+
+
+def smooth_track(samples):
+    center = next(point for point in samples if point is not None)
+    points = []
+    for point in samples:
+        if point is not None and abs(point - center) > .022:
+            center += max(-.13, min(.13, .52 * (point - center)))
         points.append(center)
-    if hits < max(2, len(points) // 8):
-        return None
-    if multiple > hits / 3:
-        return 'fit'
     return points
+
+
+def crop_commands(points, ranges, input_start):
+    offset = 0.
+    for left, right in ranges:
+        for step in range(math.ceil((right - left) * 8)):
+            at = step / 8
+            position = min((left + at - input_start) * 2, len(points) - 1)
+            i = int(position)
+            center = points[i] + (points[min(i + 1, len(points) - 1)] - points[i]) * (position - i)
+            yield offset + at, center
+        offset += right - left
 
 
 def render(source, folder, index, clip, media, settings):
@@ -321,16 +368,16 @@ def render(source, folder, index, clip, media, settings):
     width, height = SIZES[settings['quality']]
     ranges = cut_ranges(clip, settings['mode'] == 'pro' and settings['trim'])
     cropped = settings['framing']
-    points = None
+    points, focus_name = None, None
     if cropped == 'auto' and settings['mode'] == 'pro':
         try:
-            points = track_faces(source, clip, media, folder)
+            track = visual_track(source, clip, media)
+            if track:
+                focus_name, points = track
         except (sp.SubprocessError, RuntimeError, ValueError):
             points = None
-        if points == 'fit':
-            cropped, points = 'fit', None
-        elif points and len(ranges) > 1:
-            points = None
+        if focus_name == 'fit':
+            cropped = 'fit'
     with_captions = settings['style'] != 'off' and captions(clip['segments'], ranges, out, settings)
     start, end = clip['start'], clip['end']
     duration = sum(right - left for left, right in ranges)
@@ -357,8 +404,7 @@ def render(source, folder, index, clip, media, settings):
         send = ''
         if points:
             plan = folder / f'crop-{index:02}.txt'
-            commands = [(j * .25, (value + points[min(i + 1, len(points) - 1)]) / 2 if j % 2 else value) for i, value in enumerate(points) for j in (2 * i, 2 * i + 1)]
-            plan.write_text('\n'.join(f'{at:.2f} crop@focus x max(0,min(iw-ow,iw*{center:.4f}-ow/2));'.replace(',', r'\,') for at, center in commands), encoding='ascii')
+            plan.write_text('\n'.join(f'{at:.4f} crop@focus x max(0,min(iw-ow,iw*{center:.4f}-ow/2));'.replace(',', r'\,') for at, center in crop_commands(points, ranges, start)), encoding='ascii')
             send = f'sendcmd=f={plan.name},'
             crop += f':x=max(0\\,min(iw-ow\\,iw*{points[0]:.4f}-ow/2))'
         graph.append(f'[{base}]scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2,{send}{crop},setsar=1[framed]')
@@ -383,7 +429,7 @@ def render(source, folder, index, clip, media, settings):
         ffmpeg([*LOCAL, '-ss', f'{min(2, duration / 3):.3f}', '-i', str(out), '-frames:v', '1', '-vf', 'scale=270:-2', '-q:v', '4', str(out.with_suffix('.jpg'))], 15)
     except sp.SubprocessError:
         out.with_suffix('.jpg').unlink(missing_ok=True)
-    return out, with_captions, duration, 'Динамическое кадрирование' if points else ('Размытый фон' if cropped == 'fit' else 'По центру')
+    return out, with_captions, duration, focus_name if points else ('Размытый фон' if cropped == 'fit' else 'По центру')
 
 
 def metadata(clip, index, out, has_srt, length, framing):
