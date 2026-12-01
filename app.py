@@ -18,6 +18,7 @@ def run(url,count,duration,consent):
     try:
         if not consent: raise ValueError('Подтвердите разрешение.')
         url=url.strip()
+        if 'colab.research.google.com' in url or '.gradio.live' in url: raise ValueError('Это ссылка на приложение, а не видео. Вставьте адрес исходного видео.')
         if url not in ('demo','speechdemo') and not url.startswith(('https://','http://')): raise ValueError('Введите ссылку.')
         url=re.sub(r'https://(?:www\.)?youtube\.com/live/([^?&/]+).*',r'https://www.youtube.com/watch?v=\1',url)
         p=pathlib.Path(tempfile.mkdtemp())
@@ -38,16 +39,20 @@ def run(url,count,duration,consent):
         if not 0<total<=7200: raise ValueError('Видео должно быть до двух часов.')
         duration=min(int(duration),total)
         stage='Загрузка нейросети'; yield None,None,stage
-        if url!='demo' and model is None: model=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=2)
-        stage='Распознавание речи'; yield None,None,stage
-        raw=sp.check_output(['ffmpeg','-v','error','-i',str(src),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'],stderr=sp.PIPE,timeout=600)
-        audio=np.frombuffer(raw,dtype='<f4').copy()
-        if not audio.size: raise ValueError('В видео отсутствует звук.')
-        stream=[] if url=='demo' else model.transcribe(audio,beam_size=1,vad_filter=True)[0]
         segs=[]
-        for a in stream:
-            segs.append(a)
-            if len(segs)==1 or len(segs)%10==0: yield None,None,f'Распознавание: {min(100,int(a.end/total*100))}%'
+        warning=''
+        try:
+            if url!='demo' and model is None: model=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=2)
+            stage='Распознавание речи'; yield None,None,stage
+            raw=sp.check_output(['ffmpeg','-v','error','-i',str(src),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'],stderr=sp.PIPE,timeout=600)
+            audio=np.frombuffer(raw,dtype='<f4').copy()
+            if audio.size and url!='demo':
+                for a in model.transcribe(audio,beam_size=1,vad_filter=True)[0]:
+                    segs.append(a)
+                    if len(segs)==1 or len(segs)%10==0: yield None,None,f'Распознавание: {min(100,int(a.end/total*100))}%'
+        except Exception as exc:
+            warning=' Распознавание не удалось; выполнена обычная нарезка без гарантии субтитров.'
+            traceback.print_exc()
         if url=='speechdemo' and not segs: raise ValueError('Тест не пройден: речь не распознана.')
         candidates=[]
         for a in segs:
@@ -57,7 +62,7 @@ def run(url,count,duration,consent):
         candidates.extend((-1,min(i*duration,total-duration)) for i in range(math.ceil(total/duration)))
         chosen=[]
         for _,start in sorted(candidates,reverse=True):
-            if all(abs(start-x)>=duration*.9 for x in chosen): chosen.append(start)
+            if all(abs(start-x)>=duration for x in chosen): chosen.append(start)
             if len(chosen)>=int(count): break
         outputs=[]
         for i,start in enumerate(chosen,1):
@@ -73,9 +78,12 @@ def run(url,count,duration,consent):
             outputs.append(out)
         archive=p/'StreamCut.zip'
         with zipfile.ZipFile(archive,'w') as z:
-            for out in outputs: z.write(out,out.name)
+            for out in outputs:
+                z.write(out,out.name)
+                sub=out.with_suffix('.srt')
+                if sub.stat().st_size: z.write(sub,sub.name)
         src.unlink(missing_ok=True)
-        yield str(outputs[0]),str(archive),f'Готово: {len(outputs)} роликов. Распознано фрагментов речи: {len(segs)}.'
+        yield str(outputs[0]),str(archive),f'Готово: {len(outputs)} роликов. Распознано фрагментов речи: {len(segs)}.'+warning
     except Exception as e:
         traceback.print_exc()
         msg=str(e)
@@ -84,7 +92,7 @@ def run(url,count,duration,consent):
             msg='YouTube требует вход и блокирует сервер Colab. Используйте прямую ссылку на разрешённый видеофайл или другую доступную платформу. Не передавайте пароли и cookies.'
         yield None,None,f'Ошибка на этапе {stage}: {msg}'
 with gr.Blocks(title='StreamCut AI') as app:
-    gr.Markdown('# StreamCut AI 3.6\nАвтоматическая нарезка разрешенных видео. Поддерживаются прямые ссылки на MP4 и доступные видеоплатформы. YouTube может блокировать облачные серверы.')
+    gr.Markdown('# StreamCut AI 4.0\nАвтоматическая нарезка разрешенных видео. Поддерживаются прямые ссылки на MP4 и доступные видеоплатформы. YouTube может блокировать облачные серверы.')
     url=gr.Textbox(label='Ссылка на видео или прямой адрес MP4')
     count=gr.Slider(1,10,value=3,step=1,label='Количество роликов')
     duration=gr.Slider(15,60,value=30,step=5,label='Длительность, секунд')
