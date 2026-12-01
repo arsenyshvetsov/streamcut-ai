@@ -18,23 +18,26 @@ def run(url,count,duration,consent):
     try:
         if not consent: raise ValueError('Подтвердите разрешение.')
         url=url.strip()
-        if not url.startswith(('https://','http://')): raise ValueError('Введите ссылку.')
+        if url!='demo' and not url.startswith(('https://','http://')): raise ValueError('Введите ссылку.')
         url=re.sub(r'https://(?:www\.)?youtube\.com/live/([^?&/]+).*',r'https://www.youtube.com/watch?v=\1',url)
         p=pathlib.Path(tempfile.mkdtemp())
         stage='Получение видео'; yield None,None,stage
-        with yt_dlp.YoutubeDL({'format':'bv*[height<=720]+ba/b[height<=720]/b','outtmpl':str(p/'source.%(ext)s'),'merge_output_format':'mp4','noplaylist':True,'socket_timeout':30,'retries':2,'max_filesize':1000000000,'match_filter':lambda info, *, incomplete=False: 'Нужна завершенная запись до двух часов' if info.get('is_live') or (info.get('duration') or 0)>7200 else None}) as y: y.extract_info(url,download=True)
+        if url=='demo':
+            sp.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=640x360:rate=24','-f','lavfi','-i','sine=frequency=440:sample_rate=16000','-t','32','-c:v','libx264','-preset','ultrafast','-c:a','aac',str(p/'source.mp4')],check=True,capture_output=True,timeout=120)
+        else:
+            with yt_dlp.YoutubeDL({'format':'bv*[height<=720]+ba/b[height<=720]/b','outtmpl':str(p/'source.%(ext)s'),'merge_output_format':'mp4','noplaylist':True,'socket_timeout':30,'retries':2,'max_filesize':1000000000,'match_filter':lambda info, *, incomplete=False: 'Нужна завершенная запись до двух часов' if info.get('is_live') or (info.get('duration') or 0)>7200 else None}) as y: y.extract_info(url,download=True)
         src=next((x for x in p.glob('source.*') if x.suffix in ('.mp4','.webm','.mkv','.mov','.avi','.m4v','.ts')),None)
         if not src: raise ValueError('Видео не получено.')
         total=float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(src)]))
         if not 0<total<=7200: raise ValueError('Видео должно быть до двух часов.')
         duration=min(int(duration),total)
         stage='Загрузка нейросети'; yield None,None,stage
-        if model is None: model=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=2)
+        if url!='demo' and model is None: model=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=2)
         stage='Распознавание речи'; yield None,None,stage
         raw=sp.check_output(['ffmpeg','-v','error','-i',str(src),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'],stderr=sp.PIPE,timeout=600)
         audio=np.frombuffer(raw,dtype='<f4').copy()
         if not audio.size: raise ValueError('В видео отсутствует звук.')
-        stream,_=model.transcribe(audio,beam_size=1,vad_filter=True)
+        stream=[] if url=='demo' else model.transcribe(audio,beam_size=1,vad_filter=True)[0]
         segs=[]
         for a in stream:
             segs.append(a)
@@ -74,13 +77,17 @@ def run(url,count,duration,consent):
             msg='YouTube требует вход и блокирует сервер Colab. Используйте прямую ссылку на разрешённый видеофайл или другую доступную платформу. Не передавайте пароли и cookies.'
         yield None,None,f'Ошибка на этапе {stage}: {msg}'
 with gr.Blocks(title='StreamCut AI') as app:
-    gr.Markdown('# StreamCut AI 3.4\nАвтоматическая нарезка разрешенных видео. Поддерживаются прямые ссылки на MP4 и доступные видеоплатформы. YouTube может блокировать облачные серверы.')
+    gr.Markdown('# StreamCut AI 3.5\nАвтоматическая нарезка разрешенных видео. Поддерживаются прямые ссылки на MP4 и доступные видеоплатформы. YouTube может блокировать облачные серверы.')
     url=gr.Textbox(label='Ссылка на видео или прямой адрес MP4')
     count=gr.Slider(1,10,value=3,step=1,label='Количество роликов')
     duration=gr.Slider(15,60,value=30,step=5,label='Длительность, секунд')
     consent=gr.Checkbox(label='У меня есть разрешение на обработку')
     btn=gr.Button('Создать ролики',variant='primary')
+    demo=gr.Button('Проверить нарезку без YouTube')
     status=gr.Textbox(label='Ход работы и ошибки',lines=6,interactive=False)
     video=gr.Video(label='Первый ролик'); archive=gr.File(label='Скачать все ролики')
     btn.click(run,[url,count,duration,consent],[video,archive,status])
+    def test():
+        yield from run('demo',1,15,True)
+    demo.click(test,[],[video,archive,status])
 app.queue(default_concurrency_limit=1).launch(share=True,debug=True,show_error=True)
