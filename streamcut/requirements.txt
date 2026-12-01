@@ -6,7 +6,8 @@ yt-dlp==2026.11.23
 faster-whisper==1.2.1
 huggingface-hub==0.36.2
 ctranslate2==4.9.1
-numpy==2.5.5
+numpy==2.2.6; python_version < '3.12'
+numpy==2.5.5; python_version >= '3.12'
 opencv-python-headless==4.13.0.92
 
 yt-dlp-ejs==0.8.0
