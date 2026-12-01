@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <title>StreamCut AI — Студия клипов</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 20 20M8.2 15.8 20 4M14 10l2 2"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13.3A9 9 0 1 1 10.7 3.1a7 7 0 0 0 10.2 10.2Z"/></symbol>
+    <symbol id="chain" viewBox="0 0 24 24"><path d="m10 13.5 4-4M8 16.5l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m5-1 1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(1 0) scale(.93)"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 2c1 6 3.5 8.5 10 10-6.5 1.5-9 4-10 10-1-6-3.5-8.5-10-10 6.5-1.5 9-4 10-10Z"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M3 4v5h5m4-2v5l3 2"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  </svg>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#" aria-label="StreamCut AI"><span class="brand-mark"><svg><use href="#cut"/></svg></span><span>StreamCut<span class="brand-ai"> AI</span></span></a>
+      <nav aria-label="Разделы"><a class="nav-active" href="#studio">Студия</a><a href="#history"><svg><use href="#history"/></svg> История</a></nav>
+      <button id="theme" type="button" class="icon-button" aria-label="Включить светлую тему"><svg><use href="#sun"/></svg></button>
+    </div>
+  </header>
+  <main id="studio" class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy"><h1 id="page-title">Из длинного видео<br>в <span>короткие клипы.</span></h1><p>Вставьте ссылку на запись. StreamCut найдёт сильные моменты, соберёт вертикальные ролики и добавит субтитры.</p></div>
+      <div class="visual" aria-hidden="true">
+        <div class="visual-grid"></div><div class="visual-halo"></div>
+        <div class="frame frame-back"></div><div class="frame frame-middle"></div>
+        <div class="frame frame-main">
+          <div class="frame-inner"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orb"></div><span class="focus tl"></span><span class="focus tr"></span><span class="focus br"></span><span class="focus bl"></span><div class="frame-play"><svg><use href="#play"/></svg></div><div class="frame-bars"><i></i><i></i><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="ratio">9:16</div>
+      </div>
+    </section>
+    <div class="workspace">
+      <form class="panel create" id="form">
+        <div class="panel-head"><div><h2>Создать клипы</h2><p>Ссылка на запись или видеофайл</p></div><button id="demo" class="text-button" type="button"><svg><use href="#play"/></svg> Демо</button></div>
+        <label class="sr-only" for="source">Ссылка на исходное видео</label>
+        <div class="source"><svg><use href="#chain"/></svg><input id="source" name="url" type="url" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://vkvideo.ru/video…" required><button class="text-button paste" id="paste" type="button">Вставить</button></div>
+        <p class="providers">VK Видео · Rutube · YouTube · Twitch · прямой MP4</p>
+        <fieldset class="mode" aria-label="Режим обработки">
+          <legend class="sr-only">Режим обработки</legend>
+          <label><input type="radio" name="mode" value="pro" checked><span class="mode-card"><svg><use href="#spark"/></svg><b>Профессиональный</b><small>По речи и с субтитрами</small></span></label>
+          <label><input type="radio" name="mode" value="fast"><span class="mode-card"><svg><use href="#bolt"/></svg><b>Быстрый</b><small>По динамике звука</small></span></label>
+        </fieldset>
+        <div class="fields">
+          <label>Клипы<select name="count"><option value="1">1 клип</option><option value="2">2 клипа</option><option value="3" selected>3 клипа</option><option value="5">5 клипов</option><option value="10">10 клипов</option></select></label>
+          <label>Длительность<select name="duration"><option value="15">15 сек.</option><option value="20">20 сек.</option><option value="30" selected>30 сек.</option><option value="45">45 сек.</option><option value="60">60 сек.</option></select></label>
+          <label>Качество<select name="quality"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select></label>
+        </div>
+        <details class="settings"><summary>Кадрирование и субтитры <svg><use href="#chevron"/></svg></summary>
+          <div class="fields advanced">
+            <label>Кадрирование<select name="framing"><option value="auto">Авто</option><option value="center">По центру</option><option value="fit">Размытый фон</option></select></label>
+            <label>Субтитры<select name="style"><option value="karaoke">Караоке</option><option value="clean">Контур</option><option value="card">Подложка</option><option value="off">Выкл.</option></select></label>
+            <label>Язык<select name="language"><option value="auto">Авто</option><option value="ru">Русский</option><option value="en">Английский</option></select></label>
+            <label>Размер текста<select name="caption_size"><option value="small">Мелкий</option><option value="medium" selected>Средний</option><option value="large">Крупный</option></select></label>
+            <label>Позиция<select name="caption_position"><option value="bottom">Снизу</option><option value="middle">По центру</option><option value="top">Сверху</option></select></label>
+            <label>Акцент<input name="color" type="color" value="#b7ff7c"></label>
+          </div>
+          <label class="check trim"><input type="checkbox" name="trim" checked> Сокращать длинные паузы</label>
+        </details>
+        <label class="check consent"><input type="checkbox" name="consent" required> У меня есть право обработать это видео</label>
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <button class="primary" id="submit" type="submit"><span>Создать клипы</span><svg><use href="#arrow"/></svg></button>
+      </form>
+      <section class="panel activity" aria-labelledby="activity-title">
+        <div class="panel-head"><div><h2 id="activity-title">Результаты</h2><p id="activity-subtitle">Появятся после обработки</p></div><span class="status-pill" id="status-pill" hidden></span></div>
+        <div id="empty" class="empty"><div class="empty-play"><svg><use href="#play"/></svg></div><h3>Здесь будут ваши клипы</h3><p>Можно посмотреть готовые ролики<br>и скачать их по одному или архивом.</p></div>
+        <div id="progress-area" class="progress-area" aria-live="polite" hidden><div class="progress-text"><strong id="stage"></strong><span id="progress-num"></span></div><progress id="progress" max="100" value="0"></progress><p id="progress-detail"></p></div>
+        <p id="job-error" role="alert" class="error" hidden></p>
+        <div id="results" class="results"></div>
+        <div class="result-footer" id="result-footer" hidden><a class="primary download" id="archive"><span>Скачать все · ZIP</span><svg><use href="#download"/></svg></a><p id="job-summary"></p></div>
+      </section>
+    </div>
+    <section class="panel history" id="history" aria-labelledby="history-title"><div class="panel-head"><div><h2 id="history-title">История</h2><p>Клипы доступны до 24 часов, пока работает среда.</p></div></div><div id="history-rows"></div></section>
+    <footer><span>StreamCut AI</span><span>Вертикальное видео · MP4</span></footer>
+  </main>
+  <dialog id="login"><form id="login-form" class="panel login-panel"><span class="brand-mark"><svg><use href="#lock"/></svg></span><h2>Вход в студию</h2><p>Введите пароль из окна запуска StreamCut.</p><label for="password">Пароль студии</label><input type="password" id="password" autocomplete="current-password" required><p class="error" id="login-error" role="alert" hidden></p><button class="primary" type="submit"><span>Открыть студию</span><svg><use href="#arrow"/></svg></button></form></dialog>
+</body>
+</html>
