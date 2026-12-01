@@ -122,8 +122,9 @@ def score_clips(segments, levels, total, length, count):
     duration = min(length, total)
     starts = [item['start'] for item in segments]
     peak = max(levels, default=0) or 1
-    grid = range(0, max(1, math.ceil(total - duration)), max(3, length // 5))
-    anchors = sorted({0., max(0., total - duration), *map(float, grid), *[min(max(0., starts[i] - .12), max(0., total - duration)) for i in range(len(starts))]})
+    last_start = max(0., total - duration)
+    grid = range(0, max(1, math.ceil(last_start)), max(3, length // 5))
+    anchors = sorted({0., last_start, *map(float, grid), *(min(max(0., start - .12), last_start) for start in starts)})
     candidates = []
     for start in anchors:
         end = min(start + duration, total)
@@ -140,12 +141,13 @@ def score_clips(segments, levels, total, length, count):
         energy = levels[int(start):math.ceil(end)]
         average = sum(energy) / max(len(energy), 1)
         energy_score = min(1., (max(energy, default=0) - average) / peak + .5 * average / peak)
-        begins_clean = bool(excerpts and abs(excerpts[0]['start'] - start) < .75)
+        begins_clean = bool(excerpts and start - .18 <= excerpts[0]['start'] <= start + .75)
         ends_clean = bool(excerpts and end - .8 <= excerpts[-1]['end'] <= end)
+        cuts_speech = bool(excerpts and (excerpts[0]['start'] < start - .18 or excerpts[-1]['end'] > end + .18))
         hook = min(1., len(HOOK.findall(intro)) / 2 + (.28 if 3 <= len(WORDS.findall(intro)) <= 14 else 0))
         varied = len(set(tokens)) / max(1, len(tokens))
         if excerpts:
-            score = 22 + 25 * hook + 18 * speech + 12 * energy_score + 10 * varied + 7 * begins_clean + 6 * ends_clean
+            score = 22 + 25 * hook + 18 * speech + 12 * energy_score + 10 * varied + 7 * begins_clean + 6 * ends_clean - 12 * cuts_speech
             reasons = [f'речь занимает {round(speech * 100)}% отрезка']
             if hook > .24:
                 reasons.append('зацепка в начале')
@@ -226,10 +228,12 @@ def captions(segments, ranges, output, settings):
                 value = safe_caption(word['text'])
                 if not value:
                     continue
-                if group and (len(group) >= 5 or sum(len(entry[2]) + 1 for entry in group) + len(value) > 31 or word['start'] - left + offset - group[0][0] > 2.5):
+                start = max(left, word['start']) - left + offset
+                end = min(right, word['end']) - left + offset
+                if group and (len(group) >= 5 or sum(len(entry[2]) + 1 for entry in group) + len(value) > 31 or start - group[0][0] > 2.5 or start - group[-1][1] > .45):
                     groups.append(group)
                     group = []
-                group.append((max(left, word['start']) - left + offset, min(right, word['end']) - left + offset, value))
+                group.append((start, end, value))
             if group:
                 groups.append(group)
         offset += right - left

@@ -97,12 +97,14 @@ dialog { border:0; background:transparent; color:var(--text); padding:0; width:m
 @media (max-width:600px) { .top-inner,.shell { padding-left:14px; padding-right:14px; }.top-inner { min-height:60px; gap:8px; }.brand { font-size:17px; gap:7px; }.brand-mark { width:32px;height:32px; }.top nav { justify-content:flex-end; }.top nav a { padding:7px; }.top nav a:first-child { display:none; }.intro { min-height:230px; margin:14px 0 12px; border-radius:17px; }.intro-copy { padding:23px 0 23px 16px; }.intro-copy p { max-width:73vw; width:100%; font-size:13px; }.visual { left:53%; opacity:.62; }.visual-halo { width:160px;height:160px;left:65%; }.frame { top:41%;left:65%; height:127px;width:78px;border-radius:12px; }.frame-inner { border-radius:8px; }.orb { width:47px;height:47px;top:18px;left:10px; }.orbit { top:27px;left:-16px;width:97px;height:28px; }.ratio { bottom:56px;left:auto;right:9px; font-size:10px; }.focus,.frame-play { display:none; }.frame-bars { bottom:14px;left:8px;right:8px; }.workspace { grid-template-columns:1fr; }.panel-head { margin-bottom:13px; }.activity { min-height:225px; }.empty { padding:20px 0 14px; }.empty-play { width:46px;height:46px; }.history { margin-top:12px; }select { font-size:16px; } }
 @media (max-width:365px) { .intro h1 { font-size:31px; }.visual { opacity:.34; }.brand-ai { display:none; }.mode-card { column-gap:3px; }.mode-card b { font-size:12px; } }
 @media (max-width:600px) {
-  .intro { min-height:205px; grid-template-columns:minmax(0,1fr); }
-  .intro h1 { font-size:clamp(28px,8.5vw,39px); }
-  .intro-copy p { max-width:67%; }
-  .visual { left:56%; opacity:.45; }
+  .intro { min-height:0; grid-template-columns:minmax(0,1fr); }
+  .intro-copy { padding:18px 16px; }
+  .intro h1 { font-size:clamp(25px,7vw,34px); }
+  .intro-copy p { max-width:70%; margin-top:10px; }
+  .visual { left:59%; opacity:.35; }
   .mode-card { grid-template-columns:minmax(0,1fr); padding:9px 10px; }
   .mode-card svg { display:none; }
   .mode-card b { overflow-wrap:anywhere; }
+  .clip-links a, .copy, .history-row { min-height:44px; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; } }
